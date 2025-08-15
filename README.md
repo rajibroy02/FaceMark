@@ -33,4 +33,8 @@ source .venv/bin/activate
 
 pip install -r requirements.txt
 
+python app.py
+
+### open your browser and navigate to :
+http://127.0.0.1:5000
 
