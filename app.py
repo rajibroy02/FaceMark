@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
 
 # Load saved embeddings from face_embeddings.pkl
-embeddings_path = "C:/ATS_VNIT/College Attendance System/face_embeddings.pkl"
+embeddings_path = "FaceMark/face_embeddings.pkl"
 X_train, y_train = joblib.load(embeddings_path)
 
 # Ensure all NumPy types are converted to standard Python types
@@ -82,5 +82,6 @@ async def serve_index():
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)
+
 
 
