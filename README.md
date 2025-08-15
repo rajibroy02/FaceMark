@@ -18,3 +18,19 @@ face-recognition-app/
 ├─ data/
 │  └─ face_embeddings.pkl # Stored facial embeddings
 └─ README.md
+
+## Installation 
+git clone https://github.com/<your-username>/face-recognition-app.git
+cd FaceMark
+
+# Windows
+python -m venv .venv
+.venv\Scripts\activate
+
+# macOS/Linux
+python -m venv .venv
+source .venv/bin/activate
+
+pip install -r requirements.txt
+
+
