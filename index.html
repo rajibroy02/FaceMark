@@ -1,0 +1,216 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition Attendance</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            text-align: center;
+            margin: 20px;
+            background-color: #0d1117;
+            color: #f0f6fc;
+        }
+        h2, h3 {
+            color: #58a6ff;
+            text-shadow: 0 0 10px rgba(88,166,255,0.6);
+        }
+        input, button {
+            margin: 10px;
+            padding: 10px 18px;
+            border-radius: 6px;
+            border: none;
+            font-size: 15px;
+        }
+        input[type="file"] {
+            background-color: #161b22;
+            color: #f0f6fc;
+            border: 1px solid #30363d;
+        }
+        button {
+            background: linear-gradient(90deg, #238636, #2ea043);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 10px rgba(46,160,67,0.6);
+        }
+        video {
+            width: 60%;
+            max-width: 600px;
+            border: 2px solid #58a6ff;
+            border-radius: 10px;
+            margin-top: 20px;
+            box-shadow: 0 0 15px rgba(88,166,255,0.4);
+        }
+        #output-table {
+            margin-top: 20px;
+            border-collapse: collapse;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            background-color: #161b22;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        #output-table th, #output-table td {
+            border: 1px solid #30363d;
+            padding: 10px;
+            text-align: center;
+        }
+        #output-table th {
+            background-color: #21262d;
+            color: #58a6ff;
+        }
+        #output-table tr:nth-child(even) {
+            background-color: #0d1117;
+        }
+        #output-table tr:hover {
+            background-color: #1f2937;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Face Recognition Attendance</h2>
+
+    <!-- Image Upload -->
+    <input type="file" id="imageInput" accept="image/*">
+    <button onclick="uploadImage()">Upload & Recognize</button>
+    <br><br>
+
+    <!-- Webcam Feed -->
+    <video id="video" autoplay></video>
+    <br>
+    <button onclick="startRecognition()">Start Recognition</button>
+    <button onclick="stopRecognition()">Stop Recognition</button>
+
+    <!-- Output Table -->
+    <h3>Recognized Faces</h3>
+    <table id="output-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Timestamp</th>
+            </tr>
+        </thead>
+        <tbody id="output-body"></tbody>
+    </table>
+
+    <script>
+        let videoStream = null;
+        let recognitionInterval = null;
+        const video = document.getElementById("video");
+
+        function uploadImage() {
+            let fileInput = document.getElementById("imageInput");
+            if (fileInput.files.length === 0) {
+                alert("Please select an image.");
+                return;
+            }
+
+            let file = fileInput.files[0];
+            let formData = new FormData();
+            formData.append("file", file);
+
+            fetch("http://127.0.0.1:8000/recognize", {
+                method: "POST",
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (typeof data.recognized_faces === "string"){
+                    data.recognized_faces = [data.recognized_faces];
+                }
+                appendToTable(data.recognized_faces, data.timestamp);
+            })
+            .catch(error => {
+                console.error("Error:", error);
+                alert("Error recognizing the image.");
+            });
+        }
+
+        async function startCamera() {
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = videoStream;
+            } catch (error) {
+                console.error("Error accessing webcam:", error);
+                alert("Could not access webcam.");
+            }
+        }
+
+        function captureFrame() {
+            let canvas = document.createElement("canvas");
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            let ctx = canvas.getContext("2d");
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(sendFrame, "image/jpeg");
+        }
+
+        function sendFrame(blob) {
+            let formData = new FormData();
+            formData.append("file", blob, "frame.jpg");
+
+            fetch("http://127.0.0.1:8000/recognize", {
+                method: "POST",
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (typeof data.recognized_faces === "string"){
+                    data.recognized_faces = [data.recognized_faces];
+                }
+                appendToTable(data.recognized_faces, data.timestamp);
+            })
+            .catch(error => {
+                console.error("Error:", error);
+                alert("Error recognizing the image.")
+            });
+        }
+        let alreadyRecognized = new Set();
+        function appendToTable(names, timestamp) {
+
+            let tableBody = document.getElementById("output-body");
+            if (names.length === 0) {
+                let row = `<tr><td colspan="2">No faces recognized.</td></tr>`;
+                tableBody.innerHTML += row;
+                return;
+            }
+            names.forEach(name => {
+                if (!alreadyRecognized.has(name)) {
+                    alreadyRecognized.add(name);
+                    let row = `<tr><td>${name}</td><td>${timestamp}</td></tr>`;
+                    tableBody.innerHTML += row;
+                }
+            });
+        }
+
+        function startRecognition() {
+            if (!videoStream) {
+                startCamera();
+            }
+            recognitionInterval = setInterval(captureFrame, 2000);
+        }
+
+        function stopRecognition() {
+            clearInterval(recognitionInterval);
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+                videoStream = null;
+            }
+        }
+
+        window.onload = startCamera;
+    </script>
+
+</body>
+</html>
