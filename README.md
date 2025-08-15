@@ -1,4 +1,4 @@
-# Face Recognition App
+# FaceMark App
 
 This project implements a **Face Recognition system** using the **ArcFace** deep learning model to generate highly discriminative facial embeddings.
 
